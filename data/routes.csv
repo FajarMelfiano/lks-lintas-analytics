@@ -1,0 +1,6 @@
+route_id,route_name,corridor,length_km,headway_min
+K1,Purabaya - Tanjung Perak,Surabaya,21.5,10
+K2,Sidoarjo - Gresik,Sidoarjo-Gresik,38.0,12
+K3,Bangkalan - Joyoboyo,Bangkalan-Surabaya,32.4,10
+K4,Mojokerto - Bungurasih,Mojokerto-Sidoarjo,41.8,10
+K5,Lamongan - Benowo,Lamongan-Surabaya,45.2,15

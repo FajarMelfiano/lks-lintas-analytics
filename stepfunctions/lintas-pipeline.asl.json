@@ -1,0 +1,189 @@
+{
+  "Comment": "LintasJatim data pipeline: validate -> Glue ETL -> EMR steps (parallel) -> crawl curated -> load Redshift -> notify",
+  "StartAt": "ValidateInput",
+  "States": {
+    "ValidateInput": {
+      "Type": "Task",
+      "Resource": "arn:aws:states:::lambda:invoke",
+      "Parameters": {
+        "FunctionName": "lintas-validate-input",
+        "Payload.$": "$"
+      },
+      "OutputPath": "$.Payload",
+      "Retry": [
+        {
+          "ErrorEquals": [
+            "Lambda.ServiceException",
+            "Lambda.AWSLambdaException",
+            "Lambda.SdkClientException",
+            "Lambda.TooManyRequestsException"
+          ],
+          "IntervalSeconds": 2,
+          "MaxAttempts": 3,
+          "BackoffRate": 2
+        }
+      ],
+      "Catch": [
+        {
+          "ErrorEquals": [
+            "States.ALL"
+          ],
+          "ResultPath": "$.error",
+          "Next": "NotifyFailure"
+        }
+      ],
+      "Next": "RunGlueETL",
+      "Comment": "TODO: an InputValidationError must go to NotifyInvalidInput (module section 9.1)"
+    },
+    "RunGlueETL": {
+      "Type": "Task",
+      "Resource": "arn:aws:states:::glue:startJobRun.sync",
+      "Parameters": {
+        "JobName": "lintas-etl-taps",
+        "Arguments": {
+          "--SOURCE_BUCKET.$": "$.bucket",
+          "--TAPS_PREFIX": "raw/taps/",
+          "--REF_PREFIX": "raw/reference/",
+          "--DEST_BUCKET.$": "$.bucket",
+          "--GLUE_DATABASE": "lintas_db"
+        }
+      },
+      "ResultSelector": {
+        "JobRunId.$": "$.Id",
+        "JobRunState.$": "$.JobRunState",
+        "ExecutionTime.$": "$.ExecutionTime"
+      },
+      "ResultPath": "$.glue",
+      "Catch": [
+        {
+          "ErrorEquals": [
+            "States.ALL"
+          ],
+          "ResultPath": "$.error",
+          "Next": "NotifyFailure"
+        }
+      ],
+      "Next": "RunEMRSteps",
+      "Comment": "TODO: retry Glue.ConcurrentRunsExceededException twice, 30 s interval, backoff 2"
+    },
+    "RunEMRSteps": {
+      "Type": "Parallel",
+      "Branches": [
+        {
+          "StartAt": "RouteKPI",
+          "States": {
+            "RouteKPI": {
+              "Type": "Task",
+              "Resource": "arn:aws:states:::elasticmapreduce:addStep.sync",
+              "Parameters": {
+                "ClusterId.$": "$.emr_cluster_id",
+                "Step": {
+                  "Name": "lintas-route-kpi",
+                  "ActionOnFailure": "CONTINUE",
+                  "HadoopJarStep": {
+                    "Jar": "command-runner.jar",
+                    "Args.$": "States.Array('spark-submit', '--deploy-mode', 'cluster', States.Format('s3://{}/scripts/emr/route_kpi.py', $.bucket), '--input', States.Format('s3://{}/processed', $.bucket), '--output', States.Format('s3://{}/curated', $.bucket))"
+                  }
+                }
+              },
+              "ResultSelector": {
+                "StepId.$": "$.Step.Id",
+                "State.$": "$.Step.Status.State"
+              },
+              "End": true
+            }
+          }
+        }
+      ],
+      "ResultPath": "$.emr",
+      "Catch": [
+        {
+          "ErrorEquals": [
+            "States.ALL"
+          ],
+          "ResultPath": "$.error",
+          "Next": "NotifyFailure"
+        }
+      ],
+      "Next": "CrawlCurated",
+      "Comment": "TODO: add the ODMatrix and StopSegments branches (module section 9.1). All three EMR steps run in parallel."
+    },
+    "CrawlCurated": {
+      "Type": "Task",
+      "Resource": "arn:aws:states:::aws-sdk:glue:startCrawler",
+      "Parameters": {
+        "Name": "lintas-crawler-curated"
+      },
+      "ResultPath": null,
+      "Catch": [
+        {
+          "ErrorEquals": [
+            "Glue.CrawlerRunningException"
+          ],
+          "ResultPath": null,
+          "Next": "LoadRedshift"
+        },
+        {
+          "ErrorEquals": [
+            "States.ALL"
+          ],
+          "ResultPath": "$.error",
+          "Next": "NotifyFailure"
+        }
+      ],
+      "Next": "LoadRedshift"
+    },
+    "LoadRedshift": {
+      "Type": "Task",
+      "Resource": "arn:aws:states:::lambda:invoke",
+      "Parameters": {
+        "FunctionName": "lintas-load-redshift",
+        "Payload.$": "$"
+      },
+      "OutputPath": "$.Payload",
+      "TimeoutSeconds": 900,
+      "Catch": [
+        {
+          "ErrorEquals": [
+            "States.ALL"
+          ],
+          "ResultPath": "$.error",
+          "Next": "NotifyFailure"
+        }
+      ],
+      "Next": "NotifySuccess"
+    },
+    "NotifySuccess": {
+      "Type": "Task",
+      "Resource": "arn:aws:states:::sns:publish",
+      "Parameters": {
+        "TopicArn": "${PipelineTopicArn}",
+        "Subject": "[LintasJatim] Pipeline SUCCEEDED",
+        "Message.$": "States.Format('Pipeline succeeded for s3://{}/{}. Glue run {} ({} s). Redshift statement {}.', $.bucket, $.key, $.glue.JobRunId, $.glue.ExecutionTime, $.redshift_load.statement_id)"
+      },
+      "ResultPath": null,
+      "End": true
+    },
+    "NotifyFailure": {
+      "Type": "Task",
+      "Resource": "arn:aws:states:::sns:publish",
+      "Parameters": {
+        "TopicArn": "${PipelineTopicArn}",
+        "Subject": "[LintasJatim] Pipeline FAILED",
+        "Message.$": "States.Format('Pipeline failed: {} - {}', $.error.Error, $.error.Cause)"
+      },
+      "ResultPath": null,
+      "Next": "PipelineFailed"
+    },
+    "PipelineFailed": {
+      "Type": "Fail",
+      "Error": "PipelineFailed",
+      "Cause": "See the SNS notification and the execution history"
+    },
+    "NotifyInvalidInput": {
+      "Type": "Pass",
+      "Comment": "TODO: publish the rejection to the pipeline topic, then fail with error InputValidationError",
+      "End": true
+    }
+  }
+}

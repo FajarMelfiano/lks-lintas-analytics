@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>LintasJatim Analytics</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <header><h1>LintasJatim Analytics</h1><span id="health" class="pill">API ?</span></header>
+  <main>
+    <section class="card wide">
+      <h2>Kinerja koridor</h2>
+      <div class="row"><label>Dari <input type="date" id="start" value="2026-11-01"></label>
+        <label>Sampai <input type="date" id="end" value="2026-11-30"></label><button id="load-routes">Tampilkan</button></div>
+      <div id="route-bars" class="bars"></div>
+      <table><thead><tr><th>Koridor</th><th>Perjalanan</th><th>Pendapatan</th><th>Durasi rata-rata</th><th>Load puncak</th></tr></thead><tbody id="routes"></tbody></table>
+    </section>
+    <section class="card">
+      <h2>Real-time hari ini</h2>
+      <div class="row"><select id="rt-route"><option>K1</option><option>K2</option><option>K3</option><option>K4</option><option>K5</option></select><button id="load-rt">Muat</button></div>
+      <p id="rt-summary" class="muted"></p>
+      <div id="rt-bars" class="bars small"></div>
+    </section>
+    <section class="card">
+      <h2>Asal-tujuan teratas</h2>
+      <div class="row"><select id="od-route"><option>K1</option><option>K2</option><option>K3</option><option>K4</option><option>K5</option></select>
+        <select id="od-band"><option>PAGI</option><option>SIANG</option><option>SORE</option><option>MALAM</option></select><button id="load-od">Muat</button></div>
+      <ol id="od"></ol>
+    </section>
+    <section class="card">
+      <h2>Segmen halte (K-Means)</h2>
+      <div id="segments"></div>
+    </section>
+    <section class="card">
+      <h2>Pipeline data</h2>
+      <div class="row"><input id="key" value="raw/taps/taps_2026-11.csv" size="28"><button id="run">Jalankan</button></div>
+      <p id="exec" class="muted"></p>
+      <ul id="states"></ul>
+      <h3>Eksekusi terakhir</h3><ul id="executions"></ul>
+    </section>
+  </main>
+  <script src="config.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

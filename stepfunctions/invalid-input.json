@@ -1,0 +1,5 @@
+{
+  "bucket": "lintas-datalake-sidoarjo-fajar",
+  "key": "raw/reference/routes.csv",
+  "emr_cluster_id": "j-XXXXXXXXXXXXX"
+}

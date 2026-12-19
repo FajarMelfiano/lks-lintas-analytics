@@ -1,0 +1,5 @@
+{
+  "bucket": "lintas-datalake-sidoarjo-fajar",
+  "key": "raw/taps/taps_2026-11.csv",
+  "emr_cluster_id": "j-XXXXXXXXXXXXX"
+}
