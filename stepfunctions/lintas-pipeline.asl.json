@@ -82,7 +82,7 @@
                   "ActionOnFailure": "CONTINUE",
                   "HadoopJarStep": {
                     "Jar": "command-runner.jar",
-                    "Args.$": "States.Array('spark-submit', '--deploy-mode', 'cluster', States.Format('s3://{}/scripts/emr/route_kpi.py', $.bucket), '--input', States.Format('s3://{}/processed', $.bucket), '--output', States.Format('s3://{}/curated', $.bucket))"
+                    "Args.$": "States.Array('spark-submit', '--deploy-mode', 'cluster', '--driver-memory', '1g', '--executor-memory', '2g', '--executor-cores', '1', '--conf', 'spark.dynamicAllocation.enabled=false', '--num-executors', '1', States.Format('s3://{}/scripts/emr/route_kpi.py', $.bucket), '--input', States.Format('s3://{}/processed', $.bucket), '--output', States.Format('s3://{}/curated', $.bucket))"
                   }
                 }
               },

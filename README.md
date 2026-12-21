@@ -78,4 +78,11 @@ curl -H "x-api-key: $KEY" "$API/pipeline/status?executionArn=arn:aws:states:..."
 
 ---
 
+## AWS Academy Learner Lab Notes
+
+1. **EMR 7.x Parallel Steps (`2 × m5.xlarge`, `StepConcurrencyLevel = 3`)**: When submitting three `spark-submit --deploy-mode cluster` steps in parallel (manually or via Step Functions), pass `--driver-memory 1g --executor-memory 2g --executor-cores 1 --conf spark.dynamicAllocation.enabled=false --num-executors 1` (already configured on the `RouteKPI` branch in `stepfunctions/lintas-pipeline.asl.json`) so all three ApplicationMasters and executors fit within the 8 YARN vCores of `2 × m5.xlarge` without deadlocking. Make sure the cluster is launched in **long-running** mode (`KeepJobFlowAliveWhenNoSteps=true` / `--no-auto-terminate`) with 2-hour idle auto-termination.
+2. **Amazon Redshift Node Type**: `dc2.large` has been retired in `us-east-1`; as noted in Section 8.1 of the module, select **`ra3.large` (single-node)**.
+
+---
+
 *LKS Jawa Timur 2027 (practice) · Cloud Computing · Modul 3*
